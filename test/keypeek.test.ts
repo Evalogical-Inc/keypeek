@@ -178,3 +178,19 @@ test("guard CLI reads one event from stdin and fails open on bad input", async (
   assert.equal(bad.stdout, "");
   assert.equal(run(JSON.stringify({ hook_event_name: "Stop" })).stdout, "");
 });
+
+test("credential files in home are scanned as their own surface, with npm and PyPI keys", async () => {
+  const { home } = fixture();
+  const NPM = "npm_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY2345";
+  writeFileSync(join(home, ".npmrc"), `//registry.npmjs.org/:_authToken=${NPM}\n`);
+  mkdirSync(join(home, ".aws"));
+  writeFileSync(join(home, ".aws/credentials"), `[default]\naws_access_key_id = ${AWS}\n`);
+  writeFileSync(join(home, ".cursor-note"), `${ANT}\n`); // not a listed file: ignored
+  const r = await runAudit({ home, roots: [home], cwd: home, history: false, env: {} });
+  const cred = r.findings.filter((f) => f.surface === "credfile");
+  assert.deepEqual(cred.map((f) => f.provider).sort(), ["AWS", "npm"]);
+  assert.ok(cred.every((f) => f.severity === "high"));
+  const out = renderReport(r) + JSON.stringify(r);
+  for (const secret of [NPM, AWS]) assert.ok(!out.includes(secret), "leaked a secret");
+  assert.ok(renderReport(r, { home }).includes("Credential files"));
+});

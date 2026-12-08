@@ -2,7 +2,7 @@ import type { ConfigCheck, Finding, Surface } from "./types.js";
 
 const WEIGHT = { high: 15, medium: 8, low: 2 };
 // Per-surface caps (sum to 100) so one noisy surface can't zero the score and hide progress elsewhere.
-const CAP: Record<Surface | "config", number> = { transcript: 40, history: 25, envfile: 20, procenv: 5, config: 10 };
+const CAP: Record<Surface | "config", number> = { transcript: 30, history: 25, envfile: 20, credfile: 10, procenv: 5, config: 10 };
 
 export function score(findings: Finding[], checks: ConfigCheck[]): { score: number; grade: string } {
   const raw: Record<string, number> = { config: checks.filter((c) => c.status === "warn").length * 5 };

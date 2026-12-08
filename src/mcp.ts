@@ -11,7 +11,7 @@ const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", im
 const TOOL = {
   name: "audit_secret_exposure",
   description:
-    "Read-only audit of which secrets AI coding agents can read on this machine (.env files, agent chat transcripts, shell history, process environment). Returns a score, a grade and counts per surface. Never returns secret values or previews. Set details=true only when the user asks where the secrets are.",
+    "Read-only audit of which secrets AI coding agents can read on this machine (.env files, credential files, agent chat transcripts, shell history, process environment). Returns a score, a grade and counts per surface. Never returns secret values or previews. Set details=true only when the user asks where the secrets are.",
   inputSchema: {
     type: "object",
     properties: {

@@ -1,5 +1,6 @@
 import { Collector } from "./collector.js";
 import { checkAgentConfig } from "./scanners/agentconfig.js";
+import { scanCredFiles } from "./scanners/credfiles.js";
 import { scanEnvFiles } from "./scanners/envfiles.js";
 import { scanHistory } from "./scanners/history.js";
 import { scanProcEnv } from "./scanners/procenv.js";
@@ -19,6 +20,7 @@ export async function runAudit(o: AuditOptions): Promise<AuditResult> {
   const c = new Collector();
   await scanEnvFiles(o.roots, c);
   await scanTranscripts(o.home, c);
+  await scanCredFiles(o.home, c);
   if (o.history) await scanHistory(o.home, c);
   scanProcEnv(o.env, c);
   const checks = await checkAgentConfig(o.home, o.cwd, o.env);
