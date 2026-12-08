@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 - `keypeek --json | jq` no longer truncates large output at the 64 KB pipe size.
 
 ### Added
+- Certificates: reports `.pem`, `.crt` and `.cer` files that are expired or expire within 30 days (low severity, not scored, parsed locally). Private-key files (`.pem`, `.key`) without a passphrase are reported under credential files.
 - Personal data surface: payment cards (Luhn), IBANs, Aadhaar, PAN and US SSNs in agent transcripts and in CSV, TSV, SQL and NDJSON files. Masked previews only; fingerprints are salted per run so a number cannot be recovered from them.
 - Credential files surface now also covers project `.mcp.json` and `.npmrc` files, and reports private keys in `~/.ssh` that have no passphrase (protected keys are not reported, and no key material is read beyond its header).
 - Guard v2: asks before a `Write`, `Edit` or `MultiEdit` that would put a key into a file, and prints one summary at the end of a session of any key that appeared in its transcript.
