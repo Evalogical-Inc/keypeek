@@ -120,6 +120,7 @@ keypeek [options]
   --no-history        skip shell history files
   --all               show every finding (default: top rows per section)
   --json              machine-readable output
+  --badge             print a shareable score card as SVG to stdout (grade and counts only)
   --fail-on <level>   exit 1 if a finding at this severity or above exists (low|medium|high)
   -v, --version
   -h, --help
@@ -131,7 +132,10 @@ Exit codes: `0` ok, `1` a finding met `--fail-on`, `2` usage error or crash.
 keypeek --path ~/work --no-history          # just your projects
 keypeek --json | jq '.findings[] | select(.severity=="high")'
 keypeek --fail-on high                      # use as a pre-flight check or in CI
+keypeek --badge --no-history > card.svg    # a shareable score card
 ```
+
+`--badge` prints an SVG card with your grade, score and the number of findings. It contains no paths, previews or provider names, and keypeek writes nothing: the redirect is yours. Check the grade before you share it.
 
 `--json` returns `{ findings, checks, skipped, score, grade }`. Each finding has `provider`, `surface`, `severity`, `file`, `line`, `preview`, `fp` and `count`. There is no field that holds a full secret.
 

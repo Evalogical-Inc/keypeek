@@ -343,3 +343,20 @@ test("ssh: reports only private keys without a passphrase, never the key", async
   assert.equal(ssh.length, 1);
   assert.ok(ssh[0].file.endsWith("id_ed25519"));
 });
+
+test("badge: valid-looking SVG with grade and score, and no paths, previews or secrets", async () => {
+  const { renderBadge } = await import("../src/badge.js");
+  const { home } = fixture();
+  const r = await runAudit({ home, roots: [home], cwd: home, history: true, env: {} });
+  const svg = renderBadge(r);
+  assert.ok(svg.startsWith("<svg ") && svg.endsWith("</svg>"));
+  assert.equal((svg.match(/<text/g) ?? []).length, (svg.match(/<\/text>/g) ?? []).length);
+  assert.ok(svg.includes(`>${r.grade}<`) && svg.includes(`${r.score}`));
+  const leaks = [home, "keypeek-", ".env", ".zsh_history", "sk-a", "Anthropic", "OpenAI", "AKIA", ...r.findings.map((f) => f.preview), ...r.findings.map((f) => f.fp), ANT, OPENAI, AWS];
+  for (const l of leaks) assert.ok(!svg.includes(l), `badge contains ${l}`);
+  const cli = join(import.meta.dirname, "../src/cli.js");
+  const { spawnSync } = await import("node:child_process");
+  const out = spawnSync(process.execPath, [cli, "--badge", "--path", join(home, "nowhere"), "--no-history"], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.equal(out.status, 0);
+  assert.ok(out.stdout.trim().startsWith("<svg "));
+});
