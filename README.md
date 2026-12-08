@@ -153,7 +153,7 @@ It runs the same read-only CLI through `npx`, tells Claude not to open flagged f
 
 ### Live guard
 
-The plugin also turns on `keypeek guard`, a set of Claude Code hooks that act while the agent works, not after:
+The plugin also turns on `keypeek guard` (needs keypeek 0.3.0 or later), a set of Claude Code hooks that act while the agent works, not after. Install keypeek globally (`npm install -g @evalogical/keypeek`) for the fastest start; without it each hook call goes through `npx`.
 
 | When | What it catches | What happens |
 |---|---|---|

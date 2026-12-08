@@ -1,11 +1,16 @@
 {
   "name": "keypeek",
-  "owner": { "name": "Evalogical" },
+  "owner": {
+    "name": "Evalogical"
+  },
   "plugins": [
     {
       "name": "keypeek",
       "source": "./",
       "description": "Read-only audit of which secrets your AI coding agents can read."
     }
-  ]
+  ],
+  "metadata": {
+    "description": "keypeek: see which secrets your AI coding agents can read, and get warned while they work."
+  }
 }
