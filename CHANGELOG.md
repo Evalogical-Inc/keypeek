@@ -5,18 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 ## [Unreleased]
 
 ### Added
+- Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.
 - `keypeek guard`: Claude Code hook handler, registered by the plugin (`hooks/hooks.json`). Asks before an agent reads `.env` or shell history files, dumps the environment or prints a secret-named variable; warns when tool output contains a key; blocks prompts that contain a key. Read-only, offline, fails open, only redacted previews in its output.
 - GitHub Action (`action.yml`): fails a job when a checkout contains a `.env` file with a real key. Inputs: `path`, `fail-on`, `version`. Not part of the npm package.
 
 ## [0.2.1] - 2026-11-19
 
 ### Added
+- Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.
 - Listing metadata for the MCP registry (`mcpName` in package.json, `server.json`).
 - The Claude Code plugin now also registers the `keypeek mcp` server (`.mcp.json`).
 
 ## [0.2.0] - 2026-11-19
 
 ### Added
+- Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.
 - `keypeek mcp`: a read-only MCP server (stdio, no dependencies) with one tool, `audit_secret_exposure`. Counts only by default; file paths with `details: true`; never values, previews or fingerprints.
 - `docs/agents.md`: setup for Codex, other MCP clients and an `AGENTS.md` snippet.
 - Claude Code plugin: a `keypeek` skill and a `/keypeek:audit` command (install with `/plugin marketplace add Evalogical-Inc/keypeek`). The plugin files live in the repository and are not part of the npm package.
@@ -28,6 +31,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 ## [0.1.1] - 2026-11-18
 
 ### Added
+- Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.
 - Scanning status line on terminals, so a slow scan on a large home folder no longer looks frozen. It goes to stderr and only on a terminal, so `--json` and piped output are unchanged.
 
 ### Changed
@@ -39,6 +43,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 First version. Read-only audit of agent transcripts, shell history, `.env` files and process environment.
 
 ### Added
+- Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.
 - 0-100 score and grade, capped per surface.
 - Terminal report with score bar, severity summary, aligned columns, `~` paths, width-aware truncation, per-section row cap and next steps.
 - `--json`, `--all`, `--path`, `--no-history`, `--fail-on`, `--version`.

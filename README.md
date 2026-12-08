@@ -100,6 +100,7 @@ Each row reads: severity, type (provider or rule), redacted value `prefix…(len
 | transcript | `~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor` | high | The key was already in a model's context. Rotate it. |
 | history | `~/.zsh_history`, `~/.bash_history`, fish history | high | Any agent with shell access can read these files. |
 | envfile | `.env*` files under your home (or `--path`) | medium | Agents read these by default. Templates (`.env.example`) are skipped. |
+| credfile | credential files in your home: `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud, plus keys pasted into Claude, Cursor, Codex and Gemini configs | high | Plain-text credentials any agent with file access can read. |
 | procenv | environment variables of the shell that runs keypeek | low | Inherited by every subprocess an agent starts. |
 | config | Claude Code `settings.json` | | Is `.env` denied? Is subprocess env scrubbing set? |
 

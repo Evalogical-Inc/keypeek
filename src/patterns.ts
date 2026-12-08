@@ -9,6 +9,8 @@ const PROVIDERS: [string, RegExp][] = [
   ["Stripe", /\b[sr]k_live_[A-Za-z0-9]{20,}/g],
   ["Google", /\bAIza[0-9A-Za-z_-]{35}\b/g],
   ["Slack", /\bxox[abprs]-[A-Za-z0-9-]{10,}/g],
+  ["npm", /\bnpm_[A-Za-z0-9]{36}\b/g],
+  ["PyPI", /\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}/g],
   ["HuggingFace", /\bhf_[A-Za-z0-9]{34,}\b/g],
   ["JWT", /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g],
   ["PrivateKey", /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/g],
