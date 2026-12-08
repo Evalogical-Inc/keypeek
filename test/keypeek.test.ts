@@ -343,3 +343,31 @@ test("ssh: reports only private keys without a passphrase, never the key", async
   assert.equal(ssh.length, 1);
   assert.ok(ssh[0].file.endsWith("id_ed25519"));
 });
+
+test("certificates: reports expired and expiring certs, not scored; unprotected key files are credential findings", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { scanCerts } = await import("../src/scanners/certs.js");
+  const { Collector } = await import("../src/collector.js");
+  const { score } = await import("../src/score.js");
+  const { home, proj } = fixture();
+  const sh = (...a: string[]) => spawnSync("openssl", a, { encoding: "utf8" });
+  const make = (name: string, days: string) =>
+    assert.equal(sh("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(proj, `${name}.key`), "-out", join(proj, `${name}.crt`), "-days", days, "-subj", "/CN=keypeek-test").status, 0);
+  make("short", "10");
+  make("long", "400");
+  sh("genrsa", "-aes128", "-passout", "pass:abc123", "-out", join(proj, "protected.key"), "2048");
+  const find = async (now: Date) => {
+    const c = new Collector();
+    await scanCerts([proj], c, now);
+    return c.findings;
+  };
+  const soon = (await find(new Date())).filter((f) => f.surface === "cert");
+  assert.deepEqual(soon.map((f) => f.provider), ["cert expiring"]);
+  const later = (await find(new Date(Date.now() + 20 * 86_400_000))).filter((f) => f.surface === "cert");
+  assert.deepEqual(later.map((f) => f.provider), ["cert expired"]);
+  assert.match(later[0].preview, /^\d{4}-\d{2}-\d{2}$/);
+  const keys = (await find(new Date())).filter((f) => f.surface === "credfile");
+  assert.equal(keys.length, 2); // short.key and long.key; the passphrase-protected one is not reported
+  assert.ok(keys.every((f) => !f.file.endsWith("protected.key")));
+  assert.equal(score(soon, []).score, 100); // certificates do not affect the score
+});

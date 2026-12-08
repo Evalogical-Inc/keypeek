@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { Collector } from "./collector.js";
 import { checkAgentConfig } from "./scanners/agentconfig.js";
+import { scanCerts } from "./scanners/certs.js";
 import { FILES as CRED_FILES, scanCredFiles } from "./scanners/credfiles.js";
 import { scanEnvFiles } from "./scanners/envfiles.js";
 import { scanHistory } from "./scanners/history.js";
@@ -26,6 +27,7 @@ export async function runAudit(o: AuditOptions): Promise<AuditResult> {
   await scanCredFiles(o.home, c);
   await scanPiiData(o.roots, c);
   await scanSsh(o.home, c);
+  await scanCerts(o.roots, c);
   if (o.history) await scanHistory(o.home, c);
   scanProcEnv(o.env, c);
   const checks = await checkAgentConfig(o.home, o.cwd, o.env);

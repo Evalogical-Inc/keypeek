@@ -1,4 +1,4 @@
-export type Surface = "transcript" | "history" | "envfile" | "procenv" | "credfile" | "pii";
+export type Surface = "transcript" | "history" | "envfile" | "procenv" | "credfile" | "pii" | "cert";
 export type Severity = "high" | "medium" | "low";
 
 export interface Hit {
