@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 
 ### Added
 - Personal data surface: payment cards (Luhn), IBANs, Aadhaar, PAN and US SSNs in agent transcripts and in CSV, TSV, SQL and NDJSON files. Masked previews only; fingerprints are salted per run so a number cannot be recovered from them.
+- Credential files surface now also covers project `.mcp.json` and `.npmrc` files, and reports private keys in `~/.ssh` that have no passphrase (protected keys are not reported, and no key material is read beyond its header).
 - Guard v2: asks before a `Write`, `Edit` or `MultiEdit` that would put a key into a file, and prints one summary at the end of a session of any key that appeared in its transcript.
 - `keypeek precommit`: blocks a git commit whose added lines contain a key (file, line, provider and preview only). Fails open if git is unavailable.
 - Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.

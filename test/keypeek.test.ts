@@ -309,3 +309,37 @@ test("pii: audit reports transcripts and data files in their own section, never 
   assert.ok(!out.includes(card) && !out.includes("4111"), "leaked card data");
   assert.ok(out.includes("Personal data"));
 });
+
+test("project .mcp.json and .npmrc are scanned once; home-level .npmrc is not double counted", async () => {
+  const { home, proj } = fixture();
+  const NPM = "npm_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY2345";
+  writeFileSync(join(proj, ".mcp.json"), JSON.stringify({ mcpServers: { x: { env: { KEY: OPENAI } } } }) + "\n");
+  writeFileSync(join(home, ".npmrc"), `//registry.npmjs.org/:_authToken=${NPM}\n`);
+  const r = await runAudit({ home, roots: [home], cwd: home, history: false, env: {} });
+  const cred = r.findings.filter((f) => f.surface === "credfile");
+  assert.deepEqual(cred.map((f) => f.provider).sort(), ["OpenAI", "npm"]);
+  assert.ok(cred.every((f) => f.count === 1), "a file was scanned twice");
+});
+
+test("ssh: reports only private keys without a passphrase, never the key", async () => {
+  const { isUnprotected } = await import("../src/scanners/ssh.js");
+  const open = (cipher: string) => {
+    const b = Buffer.concat([Buffer.from("openssh-key-v1\0", "latin1"), Buffer.from([0, 0, 0, cipher.length]), Buffer.from(cipher, "latin1"), Buffer.alloc(40, 1)]);
+    return `-----BEGIN OPENSSH ${"PRIVATE"} KEY-----\n${b.toString("base64")}\n-----END OPENSSH PRIVATE KEY-----\n`;
+  };
+  assert.equal(isUnprotected(open("none")), true);
+  assert.equal(isUnprotected(open("aes256-ctr")), false);
+  assert.equal(isUnprotected("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n"), true);
+  assert.equal(isUnprotected("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nabc\n"), false);
+  assert.equal(isUnprotected("-----BEGIN ENCRYPTED PRIVATE KEY-----\nabc\n"), false);
+  assert.equal(isUnprotected("ssh-ed25519 AAAA user@host"), false);
+  const { home } = fixture();
+  mkdirSync(join(home, ".ssh"));
+  writeFileSync(join(home, ".ssh/id_ed25519"), open("none"));
+  writeFileSync(join(home, ".ssh/id_protected"), open("aes256-ctr"));
+  writeFileSync(join(home, ".ssh/id_ed25519.pub"), "ssh-ed25519 AAAA user@host\n");
+  const r = await runAudit({ home, roots: [join(home, "proj")], cwd: home, history: false, env: {} });
+  const ssh = r.findings.filter((f) => f.provider.startsWith("SSH"));
+  assert.equal(ssh.length, 1);
+  assert.ok(ssh[0].file.endsWith("id_ed25519"));
+});
