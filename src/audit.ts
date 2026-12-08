@@ -4,6 +4,7 @@ import { checkAgentConfig } from "./scanners/agentconfig.js";
 import { FILES as CRED_FILES, scanCredFiles } from "./scanners/credfiles.js";
 import { scanEnvFiles } from "./scanners/envfiles.js";
 import { scanHistory } from "./scanners/history.js";
+import { scanPiiData } from "./pii.js";
 import { scanProcEnv } from "./scanners/procenv.js";
 import { scanSsh } from "./scanners/ssh.js";
 import { scanTranscripts } from "./scanners/transcripts.js";
@@ -23,6 +24,7 @@ export async function runAudit(o: AuditOptions): Promise<AuditResult> {
   await scanEnvFiles(o.roots, c, new Set(CRED_FILES.map((f) => join(o.home, f))));
   await scanTranscripts(o.home, c);
   await scanCredFiles(o.home, c);
+  await scanPiiData(o.roots, c);
   await scanSsh(o.home, c);
   if (o.history) await scanHistory(o.home, c);
   scanProcEnv(o.env, c);

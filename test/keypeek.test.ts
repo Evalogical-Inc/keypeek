@@ -271,6 +271,45 @@ test("precommit CLI blocks a commit that adds a key and allows a clean one", asy
   assert.ok(r.stderr.includes("bad.txt:1") && !r.stderr.includes(ANT));
 });
 
+test("pii: finds cards, IBANs, Aadhaar, PAN and context-gated SSNs, rejects look-alikes", async () => {
+  const { scanPii, verhoeff } = await import("../src/pii.js");
+  const kinds = (s: string) => scanPii(s).map((h) => h.provider);
+  const card = "4111" + "1111" + "1111" + "1111";
+  assert.deepEqual(kinds(`card ${card}`), ["pii:card"]);
+  assert.deepEqual(kinds("4111 1111 1111 1111"), ["pii:card"]); // grouped: no keyword needed
+  assert.deepEqual(kinds(`id,${card},x`), []); // bare digits without a card word: ignored
+  assert.deepEqual(kinds(`lon -122.${card}`), []);
+  assert.deepEqual(kinds(`card ${card.slice(0, 15)}2`), []); // fails Luhn
+  assert.deepEqual(kinds("order 1700000000000 shipped"), []); // timestamp: no brand prefix
+  assert.deepEqual(kinds("pay to GB82 WEST 1234 5698 7654 32 today"), ["pii:iban"]);
+  assert.deepEqual(kinds("pay to GB82WEST12345698765433"), []); // bad checksum
+  let a = "234567890123"; // 11 digits + brute-forced Verhoeff check digit
+  const base = "23456789012";
+  for (let i = 0; i < 10; i++) if (verhoeff(base + i)) a = base + i;
+  assert.deepEqual(kinds(`aadhaar ${a.slice(0, 4)} ${a.slice(4, 8)} ${a.slice(8)}`), ["pii:aadhaar"]);
+  assert.deepEqual(kinds(`row ${a} x`), []); // no keyword
+  assert.deepEqual(kinds("pan ABCPE1234F"), ["pii:pan"]);
+  assert.deepEqual(kinds("ssn 123-45-6789"), ["pii:ssn"]);
+  assert.deepEqual(kinds("version 123-45-6789"), []); // no ssn context
+  assert.deepEqual(kinds("ssn 000-12-3456"), []);
+});
+
+test("pii: audit reports transcripts and data files in their own section, never the value", async () => {
+  const { home, proj } = fixture();
+  const card = "4111" + "1111" + "1111" + "1111";
+  const grouped = card.replace(/(\d{4})(?=\d)/g, "$1 ");
+  writeFileSync(join(proj, "customers.csv"), `name,card\nAsha,${grouped}\nRavi,${grouped}\n`);
+  writeFileSync(join(home, ".claude/projects/p/t.jsonl"), JSON.stringify({ text: `my card is ${card}` }) + "\n");
+  const r = await runAudit({ home, roots: [home], cwd: home, history: false, env: {} });
+  const pii = r.findings.filter((f) => f.surface === "pii");
+  assert.equal(pii.length, 1); // same card, one finding
+  assert.equal(pii[0].count, 3);
+  assert.equal(pii[0].preview, "…1111");
+  const out = renderReport(r) + JSON.stringify(r);
+  assert.ok(!out.includes(card) && !out.includes("4111"), "leaked card data");
+  assert.ok(out.includes("Personal data"));
+});
+
 test("project .mcp.json and .npmrc are scanned once; home-level .npmrc is not double counted", async () => {
   const { home, proj } = fixture();
   const NPM = "npm_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY2345";

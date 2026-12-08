@@ -13,6 +13,7 @@ const SURFACES: { key: Surface; title: string; note: string }[] = [
   { key: "transcript", title: "Agent transcripts", note: "already in a model's context, rotate these" },
   { key: "history", title: "Shell history", note: "any agent with shell access can read it" },
   { key: "envfile", title: ".env files", note: "agents read these by default" },
+  { key: "pii", title: "Personal data", note: "cards, IBANs and IDs in transcripts and data files; models may repeat them" },
   { key: "credfile", title: "Credential files", note: "cloud, registry and agent configs in plain text" },
   { key: "procenv", title: "Environment variables", note: "inherited by every subprocess an agent starts" },
 ];

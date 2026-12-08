@@ -11,7 +11,7 @@ export class Collector {
     const key = `${surface}:${fp}`;
     const f = this.map.get(key);
     if (f) f.count++;
-    else this.map.set(key, { provider: h.provider, surface, severity, file, line, preview: redact(h.secret), fp, count: 1 });
+    else this.map.set(key, { provider: h.provider, surface, severity, file, line, preview: h.preview ?? redact(h.secret), fp, count: 1 });
   }
 
   get findings(): Finding[] {
