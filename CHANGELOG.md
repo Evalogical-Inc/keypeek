@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 ## [Unreleased]
 
 ### Added
+- Guard v2: asks before a `Write`, `Edit` or `MultiEdit` that would put a key into a file, and prints one summary at the end of a session of any key that appeared in its transcript.
+- `keypeek precommit`: blocks a git commit whose added lines contain a key (file, line, provider and preview only). Fails open if git is unavailable.
 - Credential files surface: scans `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud files, and keys pasted into Claude, Cursor, Codex and Gemini configs. New npm and PyPI key formats.
 - `keypeek guard`: Claude Code hook handler, registered by the plugin (`hooks/hooks.json`). Asks before an agent reads `.env` or shell history files, dumps the environment or prints a secret-named variable; warns when tool output contains a key; blocks prompts that contain a key. Read-only, offline, fails open, only redacted previews in its output.
 - GitHub Action (`action.yml`): fails a job when a checkout contains a `.env` file with a real key. Inputs: `path`, `fail-on`, `version`. Not part of the npm package.

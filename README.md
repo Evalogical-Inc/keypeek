@@ -150,12 +150,24 @@ The plugin also turns on `keypeek guard`, a set of Claude Code hooks that act wh
 | When | What it catches | What happens |
 |---|---|---|
 | Before a tool runs | `Read`, `Edit` or `Grep` on a `.env` file (not `.env.example`) or a shell history file; shell commands that read those files (`cat .env`, `source .env`), dump the environment (`env`, `printenv`, `export -p`) or print a secret-named variable (`echo $API_TOKEN`) | Claude Code asks you first. Using a variable without printing it (`curl -H "Bearer $API_KEY"`) is not flagged |
+| Before a file is written | `Write`, `Edit` or `MultiEdit` that would put a known key format into a file | Claude Code asks you first |
 | After a tool runs | A known key format in the tool's output | You get a warning to rotate the key; Claude is told not to repeat it |
 | When you send a message | A known key format in your prompt | The message is blocked before it reaches the model |
+| When the session ends | Any key that appeared in the session transcript | One summary listing them (provider and 4-character preview) so you can rotate them |
 
-Like the audit, the guard is read-only and offline: it looks only at the hook event Claude Code sends, never opens the files it names, and only ever shows a 4-character preview. If anything goes wrong it stays silent and lets the call through, so it cannot break a session. It runs the plugin's own built copy of keypeek when there is one, otherwise a global `keypeek` (`npm install -g @evalogical/keypeek`), otherwise `npx`.
+Like the audit, the guard is read-only and offline: it looks only at the hook event Claude Code sends, never opens the files it names (at the end of a session it reads only that session's own transcript), and only ever shows a 4-character preview. If anything goes wrong it stays silent and lets the call through, so it cannot break a session. It runs the plugin's own built copy of keypeek when there is one, otherwise a global `keypeek` (`npm install -g @evalogical/keypeek`), otherwise `npx`.
 
 Limits: a script that loads `.env` itself (for example `dotenv` in `npm start`) is not seen before it runs; only its output is checked. Commands the agent starts still inherit your environment variables, so also set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`. A blocked prompt may still be kept in Claude Code's local prompt history. To turn the guard off, disable the keypeek plugin.
+
+### Stop keys before they reach git
+
+`keypeek precommit` checks the lines a commit adds and blocks the commit (exit 1) if one contains a known key format. It only runs `git diff --cached`, prints `file:line`, the provider and a 4-character preview, and lets the commit through if git is missing or anything goes wrong. To use it as a git hook:
+
+```
+printf '#!/bin/sh\nnpx --yes @evalogical/keypeek precommit\n' > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+To commit anyway, use `git commit --no-verify`. This writes the hook file only when you run that line yourself; keypeek never installs it for you.
 
 ## Use it from other AI agents
 

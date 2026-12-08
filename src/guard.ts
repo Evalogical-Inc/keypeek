@@ -1,4 +1,6 @@
 import { basename } from "node:path";
+import { Collector } from "./collector.js";
+import { scanFile } from "./scan.js";
 import { scanLine, SECRET_NAME } from "./patterns.js";
 import { fingerprint, redact } from "./redact.js";
 import { ENV, TEMPLATE } from "./scanners/envfiles.js";
@@ -15,6 +17,7 @@ export interface HookInput {
   tool_input?: Record<string, unknown>;
   tool_response?: unknown;
   prompt?: string;
+  transcript_path?: string;
 }
 
 export type Decision = Record<string, unknown> | null;
@@ -26,6 +29,7 @@ const USER_PROMPT_SUBMIT = "UserPromptSubmit";
 
 const HISTORY = new Set(HISTORY_FILES.map((f) => basename(f)));
 const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit"]);
+const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
 
 // Why a path is sensitive, or null. Mirrors what the audit treats as an env file or a history file.
 export function sensitivePath(p: string): string | null {
@@ -83,6 +87,20 @@ export function checkTool(tool: string, input: Record<string, unknown>): string 
   return null;
 }
 
+// The text a Write/Edit/MultiEdit would put into a file.
+function newText(tool: string, input: Record<string, unknown>): string[] {
+  if (tool === "Write") return [str(input.content)];
+  if (tool === "Edit") return [str(input.new_string)];
+  if (tool === "MultiEdit" && Array.isArray(input.edits)) return input.edits.map((e) => str((e as Record<string, unknown>)?.new_string));
+  return [];
+}
+
+export function checkWrite(tool: string, input: Record<string, unknown>): string | null {
+  const hits = findKeys(newText(tool, input));
+  if (!hits.length) return null;
+  return `${tool} would write ${hits.length === 1 ? "a key" : `${hits.length} keys`} (${describe(hits)}) into ${basename(str(input.file_path)) || "a file"}, where it can end up in git and in the model's context.`;
+}
+
 // Collects every string inside a tool response (objects, arrays), so keys are matched on their own lines
 // rather than inside JSON-escaped text where "\n" would glue onto the key.
 function strings(v: unknown, out: string[], depth = 0): string[] {
@@ -108,7 +126,7 @@ function describe(hits: Hit[]): string {
 export function decide(e: HookInput): Decision {
   const event = e.hook_event_name;
   if (event === PRE_TOOL_USE && e.tool_name && e.tool_input && typeof e.tool_input === "object") {
-    const why = checkTool(e.tool_name, e.tool_input);
+    const why = checkTool(e.tool_name, e.tool_input) ?? (WRITE_TOOLS.has(e.tool_name) ? checkWrite(e.tool_name, e.tool_input) : null);
     if (!why) return null;
     return {
       hookSpecificOutput: {
@@ -142,12 +160,24 @@ export function decide(e: HookInput): Decision {
   return null;
 }
 
+// Stop: one summary of every key that appeared in this session's transcript. Reads only the transcript Claude Code names.
+export async function sessionSummary(transcript: string): Promise<Decision> {
+  const c = new Collector();
+  await scanFile(transcript, "transcript", "high", c, false);
+  const found = c.findings;
+  if (!found.length) return null;
+  const list = found.slice(0, 5).map((f) => `${f.provider} ${f.preview}`).join(", ");
+  const more = found.length > 5 ? ` and ${found.length - 5} more` : "";
+  return { systemMessage: `keypeek: ${found.length === 1 ? "1 key" : `${found.length} keys`} appeared in this session (${list}${more}). They are in the model's context: rotate them.` };
+}
+
 // Fails open: unreadable input or any error means no output and exit 0, so the guard never breaks a session.
 export async function runGuard(): Promise<void> {
   try {
     let raw = "";
     for await (const chunk of process.stdin) raw += chunk;
-    const d = decide(JSON.parse(raw) as HookInput);
+    const e = JSON.parse(raw) as HookInput;
+    const d = e.hook_event_name === "Stop" && typeof e.transcript_path === "string" ? await sessionSummary(e.transcript_path) : decide(e);
     if (d) process.stdout.write(JSON.stringify(d) + "\n");
   } catch {
     // no opinion
