@@ -222,3 +222,51 @@ test("detects more provider key formats, each as its own provider", () => {
   // not keys: plain words and short look-alikes
   assert.equal(scanLine("see pplx-docs and gsk_short and glpat-tooshort for details", false).length, 0);
 });
+
+test("guard v2: asks before a write that puts a key in a file, never echoing it", async () => {
+  const { decide } = await import("../src/guard.js");
+  const pre = (tool_name: string, tool_input: object) => decide({ hook_event_name: "PreToolUse", tool_name, tool_input: tool_input as Record<string, unknown> }) as any;
+  const w = pre("Write", { file_path: "/p/config.ts", content: `const k = "${ANT}";` });
+  assert.equal(w.hookSpecificOutput.permissionDecision, "ask");
+  assert.ok(pre("Edit", { file_path: "/p/a.ts", old_string: "x", new_string: OPENAI }));
+  assert.ok(pre("MultiEdit", { file_path: "/p/a.ts", edits: [{ old_string: "a", new_string: "b" }, { old_string: "c", new_string: AWS }] }));
+  assert.equal(pre("Write", { file_path: "/p/a.ts", content: "const k = process.env.API_KEY;" }), null);
+  for (const secret of [ANT, OPENAI, AWS, body]) assert.ok(!JSON.stringify(w).includes(secret), "leaked a secret");
+});
+
+test("guard v2: Stop summarises keys found in the session transcript, fails open without one", async () => {
+  const { sessionSummary } = await import("../src/guard.js");
+  const { home } = fixture();
+  const d: any = await sessionSummary(join(home, ".claude/projects/p/s.jsonl"));
+  assert.ok(d.systemMessage.includes("1 key") && d.systemMessage.includes("rotate"));
+  assert.ok(!JSON.stringify(d).includes(ANT));
+  assert.equal(await sessionSummary(join(home, "missing.jsonl")), null);
+});
+
+test("precommit: reports keys on added lines with file and line, ignores removed lines", async () => {
+  const { scanDiff } = await import("../src/precommit.js");
+  const diff = [
+    "diff --git a/src/a.ts b/src/a.ts", "--- a/src/a.ts", "+++ b/src/a.ts", "@@ -1,2 +10,3 @@",
+    ` context`, `+const a = "${ANT}";`, `-const old = "${OPENAI}";`, `+const b = 1;`,
+  ].join("\n");
+  const k = scanDiff(diff);
+  assert.equal(k.length, 1);
+  assert.deepEqual([k[0].file, k[0].line, k[0].provider], ["src/a.ts", 11, "Anthropic"]);
+  assert.ok(!JSON.stringify(k).includes(ANT));
+});
+
+test("precommit CLI blocks a commit that adds a key and allows a clean one", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "keypeek-git-"));
+  const git = (...a: string[]) => spawnSync("git", a, { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  const cli = join(import.meta.dirname, "../src/cli.js");
+  writeFileSync(join(dir, "ok.txt"), "hello\n");
+  git("add", "ok.txt");
+  assert.equal(spawnSync(process.execPath, [cli, "precommit"], { cwd: dir }).status, 0);
+  writeFileSync(join(dir, "bad.txt"), `key=${ANT}\n`);
+  git("add", "bad.txt");
+  const r = spawnSync(process.execPath, [cli, "precommit"], { cwd: dir, encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes("bad.txt:1") && !r.stderr.includes(ANT));
+});
