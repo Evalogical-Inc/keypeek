@@ -1,9 +1,11 @@
+import { join } from "node:path";
 import { Collector } from "./collector.js";
 import { checkAgentConfig } from "./scanners/agentconfig.js";
-import { scanCredFiles } from "./scanners/credfiles.js";
+import { FILES as CRED_FILES, scanCredFiles } from "./scanners/credfiles.js";
 import { scanEnvFiles } from "./scanners/envfiles.js";
 import { scanHistory } from "./scanners/history.js";
 import { scanProcEnv } from "./scanners/procenv.js";
+import { scanSsh } from "./scanners/ssh.js";
 import { scanTranscripts } from "./scanners/transcripts.js";
 import { score } from "./score.js";
 import type { AuditResult } from "./types.js";
@@ -18,9 +20,10 @@ export interface AuditOptions {
 
 export async function runAudit(o: AuditOptions): Promise<AuditResult> {
   const c = new Collector();
-  await scanEnvFiles(o.roots, c);
+  await scanEnvFiles(o.roots, c, new Set(CRED_FILES.map((f) => join(o.home, f))));
   await scanTranscripts(o.home, c);
   await scanCredFiles(o.home, c);
+  await scanSsh(o.home, c);
   if (o.history) await scanHistory(o.home, c);
   scanProcEnv(o.env, c);
   const checks = await checkAgentConfig(o.home, o.cwd, o.env);
