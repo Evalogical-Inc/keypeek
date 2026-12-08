@@ -1,9 +1,10 @@
-export type Surface = "transcript" | "history" | "envfile" | "procenv" | "credfile";
+export type Surface = "transcript" | "history" | "envfile" | "procenv" | "credfile" | "pii";
 export type Severity = "high" | "medium" | "low";
 
 export interface Hit {
   provider: string;
   secret: string;
+  preview?: string; // set when the default 4-char prefix would reveal too much
 }
 
 export interface Finding {

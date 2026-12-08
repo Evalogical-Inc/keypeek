@@ -101,10 +101,13 @@ Each row reads: severity, type (provider or rule), redacted value `prefix…(len
 | history | `~/.zsh_history`, `~/.bash_history`, fish history | high | Any agent with shell access can read these files. |
 | envfile | `.env*` files under your home (or `--path`) | medium | Agents read these by default. Templates (`.env.example`) are skipped. |
 | credfile | credential files in your home: `~/.aws/credentials`, `.npmrc`, `.pypirc`, `.netrc`, Docker, kubeconfig, `gh` and gcloud, plus keys pasted into Claude, Cursor, Codex and Gemini configs | high | Plain-text credentials any agent with file access can read. |
+| pii | personal data in transcripts and in CSV, TSV, SQL and NDJSON files under your scan roots: payment card numbers (Luhn-checked), IBANs, Aadhaar and PAN numbers, US SSNs | medium | Agents can read these and models may repeat them. Shown as a count and the last 4 digits at most; never the value. |
 | procenv | environment variables of the shell that runs keypeek | low | Inherited by every subprocess an agent starts. |
 | config | Claude Code `settings.json` | | Is `.env` denied? Is subprocess env scrubbing set? |
 
-Detected formats: Anthropic, OpenAI, GitHub, AWS access keys, Stripe, Google API keys, Slack, Hugging Face, npm, PyPI, OpenRouter, xAI, Groq, Perplexity, Replicate, GitLab, SendGrid, Twilio, Shopify, DigitalOcean, Databricks, Supabase, Linear, Google OAuth secrets, Telegram bot tokens, JWTs, private-key headers, plus the generic rule for names containing KEY, TOKEN, SECRET or PASSWORD.
+Personal data is reported only for formats with a checksum or a strict shape, and bare digit runs, Aadhaar and SSN numbers need a keyword such as "card", "aadhaar" or "ssn" on the same line, to keep false positives low. Emails and phone numbers are not flagged yet.
+
+Detected key formats: Anthropic, OpenAI, GitHub, AWS access keys, Stripe, Google API keys, Slack, Hugging Face, npm, PyPI, OpenRouter, xAI, Groq, Perplexity, Replicate, GitLab, SendGrid, Twilio, Shopify, DigitalOcean, Databricks, Supabase, Linear, Google OAuth secrets, Telegram bot tokens, JWTs, private-key headers, plus the generic rule for names containing KEY, TOKEN, SECRET or PASSWORD.
 
 The score starts at 100 and loses points per finding. Grades: A 90+, B 75+, C 55+, D 35+, F below.
 

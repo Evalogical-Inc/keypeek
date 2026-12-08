@@ -65,4 +65,5 @@ async function main(): Promise<number> {
   return failOn && result.findings.some((f) => RANK[f.severity] >= RANK[failOn]) ? 1 : 0;
 }
 
-main().then((code) => process.exit(code), (e) => (console.error(String(e)), process.exit(2)));
+// exitCode, not process.exit: exiting right after a large write truncates piped stdout at the 64 KB pipe buffer.
+main().then((code) => void (process.exitCode = code), (e) => (console.error(String(e)), process.exit(2)));

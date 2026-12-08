@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Collector } from "./collector.js";
 import { scanLine } from "./patterns.js";
+import { scanPii } from "./pii.js";
 import type { Severity, Surface } from "./types.js";
 
 // shortcut: files over 50MB are skipped (and reported), raise if real transcripts exceed it.
 const MAX_BYTES = 50 * 1024 * 1024;
 
-export async function scanFile(file: string, surface: Surface, severity: Severity, c: Collector, generic: boolean): Promise<void> {
+export async function scanFile(file: string, surface: Surface, severity: Severity, c: Collector, generic: boolean, pii = false): Promise<void> {
   try {
     const st = await stat(file);
     if (!st.isFile()) return;
@@ -19,6 +20,7 @@ export async function scanFile(file: string, surface: Surface, severity: Severit
     for await (const line of rl) {
       n++;
       for (const h of scanLine(line, generic)) c.add(h, surface, file, n, severity);
+      if (pii) for (const h of scanPii(line)) c.add(h, "pii", file, n, "medium");
     }
   } catch {
     // unreadable file (permissions, vanished mid-scan): skip it, never fail the audit

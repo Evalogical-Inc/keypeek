@@ -12,7 +12,7 @@ export async function scanTranscripts(home: string, c: Collector): Promise<void>
     const p = join(home, s);
     const st = await stat(p).catch(() => null);
     if (!st) continue;
-    if (st.isFile()) await scanFile(p, "transcript", "high", c, false);
-    else for await (const f of walk(p, { maxDepth: 8, skipDir: (n) => n === "node_modules", match: (n) => EXT.test(n) })) await scanFile(f, "transcript", "high", c, false);
+    if (st.isFile()) await scanFile(p, "transcript", "high", c, false, true);
+    else for await (const f of walk(p, { maxDepth: 8, skipDir: (n) => n === "node_modules", match: (n) => EXT.test(n) })) await scanFile(f, "transcript", "high", c, false, true);
   }
 }

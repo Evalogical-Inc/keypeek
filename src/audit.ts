@@ -3,6 +3,7 @@ import { checkAgentConfig } from "./scanners/agentconfig.js";
 import { scanCredFiles } from "./scanners/credfiles.js";
 import { scanEnvFiles } from "./scanners/envfiles.js";
 import { scanHistory } from "./scanners/history.js";
+import { scanPiiData } from "./pii.js";
 import { scanProcEnv } from "./scanners/procenv.js";
 import { scanTranscripts } from "./scanners/transcripts.js";
 import { score } from "./score.js";
@@ -21,6 +22,7 @@ export async function runAudit(o: AuditOptions): Promise<AuditResult> {
   await scanEnvFiles(o.roots, c);
   await scanTranscripts(o.home, c);
   await scanCredFiles(o.home, c);
+  await scanPiiData(o.roots, c);
   if (o.history) await scanHistory(o.home, c);
   scanProcEnv(o.env, c);
   const checks = await checkAgentConfig(o.home, o.cwd, o.env);
