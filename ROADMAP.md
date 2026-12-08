@@ -7,7 +7,7 @@ keypeek started as an audit of which secrets AI coding agents can read. The dire
 
 1. **Audit** (shipped): `.env` files, chat transcripts and shell history, with a score.
 2. **Live guard** (shipped, unreleased): Claude Code hooks that ask before an agent reads a secret and warn when one leaks.
-3. **Wider coverage** (next): more places credentials live, certificates, and licence risk.
+3. **Wider coverage** (next): more places credentials live, certificates, licence risk, copyright content and personal data.
 4. **Automation** (next): pre-commit, CI annotations and code scanning output.
 
 ## Principles that will not change
@@ -24,7 +24,9 @@ Read-only scanning, no network, no telemetry, never print a full secret. Anythin
 - Shareable grade badge ([#3](https://github.com/Evalogical-Inc/keypeek/issues/3))
 
 ## Later
-- Licence checks: paid-software keys and dependency licence risk ([#29](https://github.com/Evalogical-Inc/keypeek/issues/29))
+- Dependency licence risk and paid-software licence keys ([#29](https://github.com/Evalogical-Inc/keypeek/issues/29))
+- Personal data in files, transcripts and prompts ([#35](https://github.com/Evalogical-Inc/keypeek/issues/35))
+- Copyright and licensed content in a repo, exploratory ([#34](https://github.com/Evalogical-Inc/keypeek/issues/34))
 - SARIF output, PR annotations, GitHub App (exploring) ([#31](https://github.com/Evalogical-Inc/keypeek/issues/31))
 - Fix mode: deny rules and keychain migration, opt-in ([#5](https://github.com/Evalogical-Inc/keypeek/issues/5))
 - Windows support ([#6](https://github.com/Evalogical-Inc/keypeek/issues/6))
