@@ -104,7 +104,7 @@ Each row reads: severity, type (provider or rule), redacted value `prefix…(len
 | procenv | environment variables of the shell that runs keypeek | low | Inherited by every subprocess an agent starts. |
 | config | Claude Code `settings.json` | | Is `.env` denied? Is subprocess env scrubbing set? |
 
-Detected formats: Anthropic, OpenAI, GitHub, AWS access keys, Stripe, Google API keys, Slack, Hugging Face, JWTs, private-key headers, plus the generic rule for names containing KEY, TOKEN, SECRET or PASSWORD.
+Detected formats: Anthropic, OpenAI, GitHub, AWS access keys, Stripe, Google API keys, Slack, Hugging Face, npm, PyPI, OpenRouter, xAI, Groq, Perplexity, Replicate, GitLab, SendGrid, Twilio, Shopify, DigitalOcean, Databricks, Supabase, Linear, Google OAuth secrets, Telegram bot tokens, JWTs, private-key headers, plus the generic rule for names containing KEY, TOKEN, SECRET or PASSWORD.
 
 The score starts at 100 and loses points per finding. Grades: A 90+, B 75+, C 55+, D 35+, F below.
 
