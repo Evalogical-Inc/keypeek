@@ -194,3 +194,31 @@ test("credential files in home are scanned as their own surface, with npm and Py
   for (const secret of [NPM, AWS]) assert.ok(!out.includes(secret), "leaked a secret");
   assert.ok(renderReport(r, { home }).includes("Credential files"));
 });
+
+test("detects more provider key formats, each as its own provider", () => {
+  const h = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"; // 64 hex
+  const a = "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY2zA4cE6gI8kM0oQ2sU4wY6aC8eG0iK2mO4qS6uW8yB1dF3hJ5lN7pR9tV1xZ3"; // 90 alnum
+  const cases: [string, string][] = [
+    ["OpenRouter", "sk-" + "or-v1-" + h],
+    ["xAI", "xai-" + a.slice(0, 80)],
+    ["Groq", "gsk_" + a.slice(0, 52)],
+    ["Perplexity", "pplx-" + a.slice(0, 40)],
+    ["Replicate", "r8_" + a.slice(0, 37)],
+    ["GitLab", "glpat-" + a.slice(0, 20)],
+    ["SendGrid", "SG." + a.slice(0, 22) + "." + a.slice(0, 43)],
+    ["Twilio", "SK" + h.slice(0, 32)],
+    ["Shopify", "shp" + "at_" + h.slice(0, 32)],
+    ["DigitalOcean", "dop_v1_" + h],
+    ["Databricks", "dapi" + h.slice(0, 32)],
+    ["Supabase", "sbp_" + h.slice(0, 40)],
+    ["Linear", "lin_api_" + a.slice(0, 40)],
+    ["GoogleOAuth", "GOCSPX-" + a.slice(0, 28)],
+    ["Telegram", "123456789:" + "AA" + a.slice(0, 33)],
+  ];
+  for (const [provider, key] of cases) {
+    const hits = scanLine(`token ${key}`, false);
+    assert.deepEqual(hits.map((x) => x.provider), [provider], `${provider}: ${hits.map((x) => x.provider)}`);
+  }
+  // not keys: plain words and short look-alikes
+  assert.equal(scanLine("see pplx-docs and gsk_short and glpat-tooshort for details", false).length, 0);
+});
