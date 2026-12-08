@@ -14,6 +14,7 @@ const SURFACES: { key: Surface; title: string; note: string }[] = [
   { key: "history", title: "Shell history", note: "any agent with shell access can read it" },
   { key: "envfile", title: ".env files", note: "agents read these by default" },
   { key: "pii", title: "Personal data", note: "cards, IBANs and IDs in transcripts and data files; models may repeat them" },
+  { key: "cert", title: "Certificates", note: "expired or expiring within 30 days; not scored" },
   { key: "credfile", title: "Credential files", note: "cloud, registry and agent configs in plain text" },
   { key: "procenv", title: "Environment variables", note: "inherited by every subprocess an agent starts" },
 ];
