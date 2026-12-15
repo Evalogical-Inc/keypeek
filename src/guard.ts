@@ -5,6 +5,8 @@ import { scanLine, SECRET_NAME } from "./patterns.js";
 import { fingerprint, redact } from "./redact.js";
 import { ENV, TEMPLATE } from "./scanners/envfiles.js";
 import { FILES as HISTORY_FILES } from "./scanners/history.js";
+import { askApprover } from "./approver.js";
+import { formatAsk, formatBlock, formatWarn, type Risk, type RiskKind } from "./guard-format.js";
 import type { Hit } from "./types.js";
 
 // Claude Code hook handler. Reads one hook event, returns a decision or null (no opinion).
@@ -18,6 +20,7 @@ export interface HookInput {
   tool_response?: unknown;
   prompt?: string;
   transcript_path?: string;
+  cwd?: string;
 }
 
 export type Decision = Record<string, unknown> | null;
@@ -31,25 +34,35 @@ const HISTORY = new Set(HISTORY_FILES.map((f) => basename(f)));
 const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit"]);
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
 
-// Why a path is sensitive, or null. Mirrors what the audit treats as an env file or a history file.
-export function sensitivePath(p: string): string | null {
+type Sensitive = { kind: RiskKind; target: string };
+
+// What kind of secret store a path is, or null. Mirrors what the audit treats as an env file or a history file.
+export function sensitivePath(p: string): Sensitive | null {
   const name = basename(p.replace(/\/+$/, ""));
-  if (ENV.test(name) && !TEMPLATE.test(name)) return `a .env file (${name})`;
-  if (HISTORY.has(name)) return `your shell history (${name})`;
-  if (/^\/proc\/[^/]+\/environ$/.test(p)) return "a process environment (/proc/…/environ)";
+  if (ENV.test(name) && !TEMPLATE.test(name)) return { kind: "env-file", target: name };
+  if (HISTORY.has(name)) return { kind: "history", target: name };
+  if (/^\/proc\/[^/]+\/environ$/.test(p)) return { kind: "proc-env", target: p };
   return null;
 }
+
+const risk = (tool: string, kind: RiskKind, target: string, keys?: string[]): Risk => ({
+  tool,
+  kind,
+  target,
+  severity: kind === "env-glob" ? "medium" : "high",
+  ...(keys ? { keys } : {}),
+});
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 // Strips quotes so `cat ".env"` and `cat '.env'` read like `cat .env`.
 const words = (s: string) => s.split(/\s+/).map((w) => w.replace(/^["']+|["']+$/g, "")).filter(Boolean);
 
-export function checkBash(cmd: string): string | null {
+export function checkBash(cmd: string): Risk | null {
   // Any word that names a sensitive file: cat .env, source .env, grep KEY ~/.zsh_history, $(cat .env)
   for (const tok of cmd.split(/[\s;|&()<>`'"=]+/)) {
-    const why = tok && sensitivePath(tok);
-    if (why) return `this command touches ${why}. Any keys in it would go into the model's context.`;
+    const s = tok ? sensitivePath(tok) : null;
+    if (s) return risk("Bash", s.kind, s.target);
   }
   for (const seg of cmd.split(/\|\||&&|[;|\n&]/)) {
     const w = words(seg);
@@ -57,30 +70,30 @@ export function checkBash(cmd: string): string | null {
     if (!w.length) continue;
     const [cmd0, ...args] = [basename(w[0]), ...w.slice(1)];
     const flagsOnly = args.every((a) => a.startsWith("-"));
-    const dump = "this command prints your environment variables, including any API keys in them.";
+    const dump = risk("Bash", "env-dump", [cmd0, ...args].join(" "));
     if (cmd0 === "env" && flagsOnly) return dump;
-    if (cmd0 === "printenv" && (args.length === 0 || args.some((a) => SECRET_NAME.test(a)))) return args.length ? `this command prints a secret-named variable (${args.find((a) => SECRET_NAME.test(a))}).` : dump;
+    if (cmd0 === "printenv" && (args.length === 0 || args.some((a) => SECRET_NAME.test(a)))) return args.length ? risk("Bash", "secret-var", `$${args.find((a) => SECRET_NAME.test(a))}`) : dump;
     if ((cmd0 === "export" || cmd0 === "declare" || cmd0 === "typeset") && flagsOnly) return dump;
     if (cmd0 === "set" && args.length === 0) return dump;
     if (cmd0 === "echo" || cmd0 === "printf") {
       for (const m of seg.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
-        if (SECRET_NAME.test(m[1])) return `this command prints a secret-named variable ($${m[1]}).`;
+        if (SECRET_NAME.test(m[1])) return risk("Bash", "secret-var", `$${m[1]}`);
       }
     }
   }
   return null;
 }
 
-export function checkTool(tool: string, input: Record<string, unknown>): string | null {
+export function checkTool(tool: string, input: Record<string, unknown>): Risk | null {
   if (FILE_TOOLS.has(tool)) {
-    const why = sensitivePath(str(input.file_path));
-    return why && `${tool} would load ${why} into the model's context.`;
+    const s = sensitivePath(str(input.file_path));
+    return s && risk(tool, s.kind, s.target);
   }
   if (tool === "Grep") {
-    const why = sensitivePath(str(input.path));
-    if (why) return `Grep would search ${why} and put matching lines in the model's context.`;
+    const s = sensitivePath(str(input.path));
+    if (s) return risk(tool, s.kind, s.target);
     const glob = str(input.glob);
-    if (/(^|[/{,])\.env/.test(glob) && !TEMPLATE.test(glob)) return `Grep would search .env files (${glob}) and put matching lines in the model's context.`;
+    if (/(^|[/{,])\.env/.test(glob) && !TEMPLATE.test(glob)) return risk(tool, "env-glob", glob);
     return null;
   }
   if (tool === "Bash") return checkBash(str(input.command));
@@ -95,10 +108,10 @@ function newText(tool: string, input: Record<string, unknown>): string[] {
   return [];
 }
 
-export function checkWrite(tool: string, input: Record<string, unknown>): string | null {
+export function checkWrite(tool: string, input: Record<string, unknown>): Risk | null {
   const hits = findKeys(newText(tool, input));
   if (!hits.length) return null;
-  return `${tool} would write ${hits.length === 1 ? "a key" : `${hits.length} keys`} (${describe(hits)}) into ${basename(str(input.file_path)) || "a file"}, where it can end up in git and in the model's context.`;
+  return risk(tool, "key-write", basename(str(input.file_path)) || "a file", previews(hits));
 }
 
 // Collects every string inside a tool response (objects, arrays), so keys are matched on their own lines
@@ -118,23 +131,30 @@ export function findKeys(text: string[]): Hit[] {
   return [...seen.values()];
 }
 
-function describe(hits: Hit[]): string {
-  const shown = hits.slice(0, 3).map((h) => `${h.provider} ${redact(h.secret)}`).join(", ");
-  return hits.length > 3 ? `${shown} and ${hits.length - 3} more` : shown;
+// Up to 3 "Provider prefix…(len)" previews, plus "and N more".
+function previews(hits: Hit[]): string[] {
+  const shown = hits.slice(0, 3).map((h) => `${h.provider} ${redact(h.secret)}`);
+  return hits.length > 3 ? [...shown, `and ${hits.length - 3} more`] : shown;
 }
+const describe = (hits: Hit[]) => previews(hits).join(", ");
+
+const preDecision = (permissionDecision: "ask" | "deny", reason: string): Decision => ({
+  hookSpecificOutput: { hookEventName: PRE_TOOL_USE, permissionDecision, permissionDecisionReason: reason },
+});
 
 export function decide(e: HookInput): Decision {
   const event = e.hook_event_name;
   if (event === PRE_TOOL_USE && e.tool_name && e.tool_input && typeof e.tool_input === "object") {
-    const why = checkTool(e.tool_name, e.tool_input) ?? (WRITE_TOOLS.has(e.tool_name) ? checkWrite(e.tool_name, e.tool_input) : null);
-    if (!why) return null;
-    return {
-      hookSpecificOutput: {
-        hookEventName: PRE_TOOL_USE,
-        permissionDecision: "ask",
-        permissionDecisionReason: `keypeek: ${why} Allow only if you mean to share it.`,
-      },
-    };
+    const r = checkTool(e.tool_name, e.tool_input) ?? (WRITE_TOOLS.has(e.tool_name) ? checkWrite(e.tool_name, e.tool_input) : null);
+    if (!r) return null;
+    const text = formatAsk(r);
+    // Optional external sign-off. Anything but a clear allow/deny falls back to asking the user.
+    const { configured, verdict } = askApprover(r, e.cwd);
+    const who = verdict?.approver ?? "Security approver";
+    if (verdict?.decision === "allow") return null;
+    if (verdict?.decision === "deny") return preDecision("deny", formatAsk(r, `✋ Denied by ${who}${verdict.reason ? `: ${verdict.reason}` : "."}`));
+    if (verdict?.reason) return preDecision("ask", `${text} 🛡 ${who}: ${verdict.reason}`);
+    return preDecision("ask", configured && !verdict ? `${text} 🛡 Security approver did not answer, so you decide.` : text);
   }
   if (event === POST_TOOL_USE) {
     const hits = findKeys(strings(e.tool_response, []));
@@ -142,7 +162,7 @@ export function decide(e: HookInput): Decision {
     const what = describe(hits);
     const n = hits.length === 1 ? "a key" : `${hits.length} keys`;
     return {
-      systemMessage: `keypeek: ${e.tool_name ?? "tool"} output contained ${n} (${what}). It is now in the model's context: rotate it.`,
+      systemMessage: formatWarn(e.tool_name ?? "tool", previews(hits), hits.length),
       hookSpecificOutput: {
         hookEventName: POST_TOOL_USE,
         additionalContext: `keypeek: the ${e.tool_name ?? "tool"} output above contains ${n} (${what}). Do not repeat the value in replies, files or commands. Tell the user to rotate it.`,
@@ -154,7 +174,7 @@ export function decide(e: HookInput): Decision {
     if (!hits.length) return null;
     return {
       decision: "block",
-      reason: `keypeek: your message contains ${hits.length === 1 ? "a key" : `${hits.length} keys`} (${describe(hits)}), so it was not sent to the model. Remove it and refer to the key by its environment variable name instead.`,
+      reason: formatBlock(previews(hits), hits.length),
     };
   }
   return null;

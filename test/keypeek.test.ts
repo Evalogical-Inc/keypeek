@@ -388,3 +388,64 @@ test("certificates: reports expired and expiring certs, not scored; unprotected 
   assert.ok(keys.every((f) => !f.file.endsWith("protected.key")));
   assert.equal(score(soon, []).score, 100); // certificates do not affect the score
 });
+
+test("guard prompts: one branded line that names the tool, target and kind of secret first", async () => {
+  const { decide } = await import("../src/guard.js");
+  const reason = (tool_name: string, tool_input: object) =>
+    (decide({ hook_event_name: "PreToolUse", tool_name, tool_input: tool_input as Record<string, unknown> }) as any).hookSpecificOutput.permissionDecisionReason as string;
+  const env = reason("Bash", { command: "cat .env.local" });
+  assert.equal(env, "🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK · Bash → .env.local (dotenv: API keys, DB URLs, passwords). Its contents go into the model's context. Allow only if you mean to share it.");
+  assert.ok(!env.includes("\n") && env.length < 200, "the desktop app wraps and clips long reasons");
+  assert.match(reason("Read", { file_path: "/u/.zsh_history" }), /· Read → \.zsh_history \(shell history/);
+  assert.match(reason("Bash", { command: "printenv OPENAI_API_KEY" }), /· Bash → \$OPENAI_API_KEY \(a secret-named variable\)/);
+  assert.match(reason("Bash", { command: "env | grep KEY" }), /prints every environment variable/);
+  assert.match(reason("Grep", { pattern: "x", glob: "**/.env*" }), /MEDIUM RISK/);
+  const w = reason("Write", { file_path: "/p/config.ts", content: `k="${ANT}"` });
+  assert.match(w, /· Write → config\.ts \(hard-coded API key\) \[Anthropic sk-a…/);
+  const post: any = decide({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_response: { stdout: OPENAI } });
+  assert.match(post.systemMessage, /^🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · 🚨 KEY EXPOSED · Bash output had 1 key/);
+  const block: any = decide({ hook_event_name: "UserPromptSubmit", prompt: OPENAI });
+  assert.match(block.reason, /PROMPT BLOCKED/);
+  for (const secret of [ANT, OPENAI, body]) assert.ok(!(env + w + post.systemMessage + block.reason).includes(secret), "leaked a secret");
+});
+
+test("approver: optional external sign-off gets only the redacted risk and fails back to asking", async () => {
+  const { decide } = await import("../src/guard.js");
+  const dir = mkdtempSync(join(tmpdir(), "keypeek-approver-"));
+  const seen = join(dir, "stdin.json");
+  const script = (name: string, body: string) => {
+    const p = join(dir, name);
+    writeFileSync(p, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    return p;
+  };
+  const write = { hook_event_name: "PreToolUse", tool_name: "Write", cwd: "/p", tool_input: { file_path: "/p/a.ts", content: `k="${ANT}"` } };
+  const run = (approver: string | undefined, timeout?: string): any => {
+    const saved = [process.env.KEYPEEK_APPROVER, process.env.KEYPEEK_APPROVER_TIMEOUT];
+    if (approver) process.env.KEYPEEK_APPROVER = approver; else delete process.env.KEYPEEK_APPROVER;
+    if (timeout) process.env.KEYPEEK_APPROVER_TIMEOUT = timeout; else delete process.env.KEYPEEK_APPROVER_TIMEOUT;
+    try {
+      return decide(write as any);
+    } finally {
+      if (saved[0] === undefined) delete process.env.KEYPEEK_APPROVER; else process.env.KEYPEEK_APPROVER = saved[0];
+      if (saved[1] === undefined) delete process.env.KEYPEEK_APPROVER_TIMEOUT; else process.env.KEYPEEK_APPROVER_TIMEOUT = saved[1];
+    }
+  };
+  const decision = (d: any) => d?.hookSpecificOutput?.permissionDecision;
+
+  assert.equal(run(script("allow.sh", `cat > "${seen}"; echo progress; echo '{"decision":"allow"}'`)), null);
+  const payload = JSON.parse((await import("node:fs")).readFileSync(seen, "utf8"));
+  assert.deepEqual([payload.version, payload.risk.tool, payload.risk.kind, payload.risk.target, payload.cwd], [1, "Write", "key-write", "a.ts", "/p"]);
+  assert.ok(!JSON.stringify(payload).includes(ANT) && !JSON.stringify(payload).includes(body), "approver got a secret");
+
+  const deny = run(script("deny.sh", `echo '{"decision":"deny","approver":"secops","reason":"ticket SEC-1"}'`));
+  assert.equal(decision(deny), "deny");
+  assert.match(deny.hookSpecificOutput.permissionDecisionReason, /✋ Denied by secops: ticket SEC-1$/);
+
+  const slow = run(script("slow.sh", `sleep 5; echo '{"decision":"allow"}'`), "1");
+  assert.equal(decision(slow), "ask");
+  assert.match(slow.hookSpecificOutput.permissionDecisionReason, /did not answer/);
+  assert.equal(decision(run(script("junk.sh", "echo not-json"))), "ask");
+  assert.equal(decision(run(script("fail.sh", `echo '{"decision":"allow"}'; exit 1`))), "ask");
+  assert.equal(decision(run(join(dir, "missing.sh"))), "ask");
+  assert.doesNotMatch(run(undefined).hookSpecificOutput.permissionDecisionReason, /approver/i);
+});
