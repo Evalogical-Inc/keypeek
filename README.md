@@ -165,6 +165,61 @@ The plugin also turns on `keypeek guard` (needs keypeek 0.3.0 or later), a set o
 
 Like the audit, the guard is read-only and offline: it looks only at the hook event Claude Code sends, never opens the files it names (at the end of a session it reads only that session's own transcript), and only ever shows a 4-character preview. If anything goes wrong it stays silent and lets the call through, so it cannot break a session. It runs the plugin's own built copy of keypeek when there is one, otherwise a global `keypeek` (`npm install -g @evalogical/keypeek`), otherwise `npx`.
 
+Each prompt is one short line that leads with which tool is reaching for what, so you don't have to read the command (Claude Code's desktop app shows the reason as a single wrapped paragraph and clips long ones):
+
+```
+🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK · Bash → .env.local (dotenv: API keys, DB URLs, passwords). Its contents go into the model's context. Allow only if you mean to share it.
+```
+
+**Optional security sign-off.** Set `KEYPEEK_APPROVER` to a command (for example in the `env` block of `~/.claude/settings.json`). Before asking you, the guard runs that command. It passes `{"version":1,"risk":{"tool","kind","target","severity","keys"},"cwd","user","at"}` on stdin and reads `{"decision":"allow"|"deny"|"ask","approver","reason"}` from the last line of stdout.
+- The command gets redacted previews only: never the command text, file contents or a full key.
+- If it fails, prints something unreadable or misses `KEYPEEK_APPROVER_TIMEOUT` (seconds, default 120), you are asked as usual. It never allows anything silently.
+- keypeek itself still makes no network requests. [`examples/approver-slack.sh`](examples/approver-slack.sh) shows a command that asks a Slack channel.
+
+<details>
+<summary>Set up Slack approval with <code>examples/approver-slack.sh</code></summary>
+
+The script posts each risky call to a channel. Reacting ✅ (`:white_check_mark:`) allows the call and ❌ (`:x:`) denies it. If nobody reacts before the timeout, you are asked locally. It needs `curl` and `jq`.
+
+1. **Create a Slack app.** Go to [api.slack.com/apps](https://api.slack.com/apps), choose *Create New App*, then *From scratch*. Under *OAuth & Permissions*, add these bot token scopes:
+   - `chat:write`: post the approval request
+   - `reactions:read`: read the ✅ or ❌
+2. **Install it.** Install the app to your workspace and copy the *Bot User OAuth Token* (`xoxb-…`).
+3. **Invite the bot.** In the channel, run `/invite @your-app`. Then copy the channel ID: open the channel details and find it at the bottom (`C0123456789`).
+4. **Store the token outside Claude Code's environment.** Anything in the `env` block of `settings.json` is inherited by every command the agent runs, so the agent could read it. Keep the token in the macOS Keychain (or a `chmod 600` file) and load it only in the approver's own process:
+   ```sh
+   security add-generic-password -a "$USER" -s keypeek-slack -w   # prompts for the xoxb- token
+   ```
+5. **Point keypeek at the script.** Add this to `~/.claude/settings.json`. The command runs through `sh`, so the `$(…)` is evaluated only when the approver starts:
+   ```json
+   {
+     "env": {
+       "KEYPEEK_APPROVER": "SLACK_BOT_TOKEN=$(security find-generic-password -s keypeek-slack -w) SLACK_CHANNEL=C0123456789 /path/to/keypeek/examples/approver-slack.sh",
+       "KEYPEEK_APPROVER_TIMEOUT": "120"
+     }
+   }
+   ```
+   On Linux, use `SLACK_BOT_TOKEN=$(cat ~/.config/keypeek/slack-token)` instead. Keep `KEYPEEK_APPROVER_TIMEOUT` below the hook's 150 s limit.
+6. **Try it.** Start a new Claude Code session and ask it to `cat .env.local` in a scratch folder. A message appears in the channel:
+   ```
+   keypeek: alice wants Bash on .env.local (env-file, high) in /Users/alice/app. React ✅ to allow or ❌ to deny.
+   ```
+   The session waits until someone reacts or the timeout runs out:
+
+   | Reaction | What Claude Code does |
+   |---|---|
+   | ✅ | The call runs. No local prompt |
+   | ❌ | The call is denied and the prompt ends with `✋ Denied by Slack security channel: rejected in Slack` |
+   | None before the timeout | You are asked locally, with `🛡 Security approver did not answer, so you decide.` |
+
+The Slack message carries only what the approver receives: tool, kind, target file or variable name, severity, user and working folder. It never includes command text, file contents or key values.
+
+To write your own approver (Teams, PagerDuty, an internal API), read the JSON from stdin and print one line such as `{"decision":"allow"}`, `{"decision":"deny","approver":"secops","reason":"…"}` or `{"decision":"ask"}`. Exit 0. Any other exit code counts as no answer.
+
+</details>
+
+**Optional card view.** Install `keypeek-ui` from the same marketplace (`/plugin install keypeek-ui@keypeek`) to see each guard ask as a card. In the desktop app it is a keypeek pane, there is a line under the tool's row on every surface, and in the terminal a card sits above the permission prompt. It only displays what the guard decided and needs a Claude Code build with plugin hooks modules. See [`plugins/keypeek-ui`](plugins/keypeek-ui/README.md).
+
 Limits: a script that loads `.env` itself (for example `dotenv` in `npm start`) is not seen before it runs; only its output is checked. Commands the agent starts still inherit your environment variables, so also set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`. A blocked prompt may still be kept in Claude Code's local prompt history. To turn the guard off, disable the keypeek plugin.
 
 ### Stop keys before they reach git

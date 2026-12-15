@@ -8,6 +8,11 @@
       "name": "keypeek",
       "source": "./",
       "description": "Read-only audit of which secrets your AI coding agents can read."
+    },
+    {
+      "name": "keypeek-ui",
+      "source": "./plugins/keypeek-ui",
+      "description": "Optional: shows keypeek guard prompts as a card (desktop pane, tool-row line, terminal prompt card)."
     }
   ],
   "metadata": {

@@ -1,0 +1,8 @@
+{
+  "name": "keypeek-ui",
+  "version": "0.1.0",
+  "description": "Shows keypeek guard prompts as a card: a pane in the desktop app, a line under the tool's row, and a card above the permission prompt in the terminal.",
+  "author": { "name": "Evalogical" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
