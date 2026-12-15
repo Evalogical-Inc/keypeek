@@ -4,6 +4,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 
 ## [Unreleased]
 
+### Added
+- Guard prompts are structured and branded (`🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK`). Separate lines give the tool, the target, what kind of secret it is, any keys (redacted) and the effect, so you can decide without reading the command.
+- Optional external sign-off: `KEYPEEK_APPROVER` names a command that is given the redacted risk on stdin and answers allow, deny or ask. If it times out (`KEYPEEK_APPROVER_TIMEOUT`, default 120 s) or fails, the guard falls back to asking you. keypeek itself stays offline. See `examples/approver-slack.sh`.
+
+### Changed
+- The PreToolUse hook timeout is now 150 s, so an approver has time to answer.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

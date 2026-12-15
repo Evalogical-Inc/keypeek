@@ -165,6 +165,22 @@ The plugin also turns on `keypeek guard` (needs keypeek 0.3.0 or later), a set o
 
 Like the audit, the guard is read-only and offline: it looks only at the hook event Claude Code sends, never opens the files it names (at the end of a session it reads only that session's own transcript), and only ever shows a 4-character preview. If anything goes wrong it stays silent and lets the call through, so it cannot break a session. It runs the plugin's own built copy of keypeek when there is one, otherwise a global `keypeek` (`npm install -g @evalogical/keypeek`), otherwise `npx`.
 
+Each prompt says which tool is reaching for what, so you don't have to read the command:
+
+```
+🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK
+Tool:    Bash
+Target:  .env.local
+What:    dotenv file: usually API keys, database URLs and passwords
+Effect:  its contents go into the model's context
+→ Allow only if you mean to share it.
+```
+
+**Optional security sign-off.** Set `KEYPEEK_APPROVER` to a command (for example in the `env` block of `~/.claude/settings.json`). Before asking you, the guard runs that command. It passes `{"version":1,"risk":{"tool","kind","target","severity","keys"},"cwd","user","at"}` on stdin and reads `{"decision":"allow"|"deny"|"ask","approver","reason"}` from the last line of stdout.
+- The command gets redacted previews only: never the command text, file contents or a full key.
+- If it fails, prints something unreadable or misses `KEYPEEK_APPROVER_TIMEOUT` (seconds, default 120), you are asked as usual. It never allows anything silently.
+- keypeek itself still makes no network requests. [`examples/approver-slack.sh`](examples/approver-slack.sh) shows a command that asks a Slack channel.
+
 Limits: a script that loads `.env` itself (for example `dotenv` in `npm start`) is not seen before it runs; only its output is checked. Commands the agent starts still inherit your environment variables, so also set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`. A blocked prompt may still be kept in Claude Code's local prompt history. To turn the guard off, disable the keypeek plugin.
 
 ### Stop keys before they reach git
