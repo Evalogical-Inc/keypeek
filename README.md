@@ -218,6 +218,8 @@ To write your own approver (Teams, PagerDuty, an internal API), read the JSON fr
 
 </details>
 
+**Optional card view.** Install `keypeek-ui` from the same marketplace (`/plugin install keypeek-ui@keypeek`) to see each guard ask as a card. In the desktop app it is a keypeek pane, there is a line under the tool's row on every surface, and in the terminal a card sits above the permission prompt. It only displays what the guard decided and needs a Claude Code build with plugin hooks modules. See [`plugins/keypeek-ui`](plugins/keypeek-ui/README.md).
+
 Limits: a script that loads `.env` itself (for example `dotenv` in `npm start`) is not seen before it runs; only its output is checked. Commands the agent starts still inherit your environment variables, so also set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`. A blocked prompt may still be kept in Claude Code's local prompt history. To turn the guard off, disable the keypeek plugin.
 
 ### Stop keys before they reach git

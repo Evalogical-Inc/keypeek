@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com). Versions follow s
 - Guard prompts are structured and branded (`🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK`). One short line leads with the tool and target (`Bash → .env.local`), then what kind of secret it is, any keys (redacted) and the effect, so you can decide without reading the command.
 - Optional external sign-off: `KEYPEEK_APPROVER` names a command that is given the redacted risk on stdin and answers allow, deny or ask. If it times out (`KEYPEEK_APPROVER_TIMEOUT`, default 120 s) or fails, the guard falls back to asking you. keypeek itself stays offline. See `examples/approver-slack.sh`.
 
+- `keypeek-ui`, an optional second plugin in the marketplace (`plugins/keypeek-ui`). It shows guard asks as a card: a pane in the desktop app, a line under the tool's row, and a card above the terminal's permission prompt. It is display only and reads keypeek's redacted reason, never the tool's input.
+
 ### Changed
 - The PreToolUse hook timeout is now 150 s, so an approver has time to answer.
 
