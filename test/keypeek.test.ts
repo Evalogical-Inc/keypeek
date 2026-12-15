@@ -389,23 +389,21 @@ test("certificates: reports expired and expiring certs, not scored; unprotected 
   assert.equal(score(soon, []).score, 100); // certificates do not affect the score
 });
 
-test("guard prompts: branded, structured lines that name the tool, target and kind of secret", async () => {
+test("guard prompts: one branded line that names the tool, target and kind of secret first", async () => {
   const { decide } = await import("../src/guard.js");
   const reason = (tool_name: string, tool_input: object) =>
     (decide({ hook_event_name: "PreToolUse", tool_name, tool_input: tool_input as Record<string, unknown> }) as any).hookSpecificOutput.permissionDecisionReason as string;
   const env = reason("Bash", { command: "cat .env.local" });
-  assert.match(env, /^🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK\n/);
-  assert.match(env, /^Tool: +Bash$/m);
-  assert.match(env, /^Target: +\.env\.local$/m);
-  assert.match(env, /^What: +dotenv file/m);
-  assert.match(reason("Read", { file_path: "/u/.zsh_history" }), /^What: +shell history/m);
-  assert.match(reason("Bash", { command: "printenv OPENAI_API_KEY" }), /^Target: +\$OPENAI_API_KEY$/m);
-  assert.match(reason("Bash", { command: "env | grep KEY" }), /^What: +every environment variable/m);
+  assert.equal(env, "🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK · Bash → .env.local (dotenv: API keys, DB URLs, passwords). Its contents go into the model's context. Allow only if you mean to share it.");
+  assert.ok(!env.includes("\n") && env.length < 200, "the desktop app wraps and clips long reasons");
+  assert.match(reason("Read", { file_path: "/u/.zsh_history" }), /· Read → \.zsh_history \(shell history/);
+  assert.match(reason("Bash", { command: "printenv OPENAI_API_KEY" }), /· Bash → \$OPENAI_API_KEY \(a secret-named variable\)/);
+  assert.match(reason("Bash", { command: "env | grep KEY" }), /prints every environment variable/);
   assert.match(reason("Grep", { pattern: "x", glob: "**/.env*" }), /MEDIUM RISK/);
   const w = reason("Write", { file_path: "/p/config.ts", content: `k="${ANT}"` });
-  assert.match(w, /^Keys: +Anthropic sk-a…/m);
+  assert.match(w, /· Write → config\.ts \(hard-coded API key\) \[Anthropic sk-a…/);
   const post: any = decide({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_response: { stdout: OPENAI } });
-  assert.match(post.systemMessage, /^🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · 🚨 KEY EXPOSED\n/);
+  assert.match(post.systemMessage, /^🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · 🚨 KEY EXPOSED · Bash output had 1 key/);
   const block: any = decide({ hook_event_name: "UserPromptSubmit", prompt: OPENAI });
   assert.match(block.reason, /PROMPT BLOCKED/);
   for (const secret of [ANT, OPENAI, body]) assert.ok(!(env + w + post.systemMessage + block.reason).includes(secret), "leaked a secret");

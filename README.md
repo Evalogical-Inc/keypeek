@@ -165,15 +165,10 @@ The plugin also turns on `keypeek guard` (needs keypeek 0.3.0 or later), a set o
 
 Like the audit, the guard is read-only and offline: it looks only at the hook event Claude Code sends, never opens the files it names (at the end of a session it reads only that session's own transcript), and only ever shows a 4-character preview. If anything goes wrong it stays silent and lets the call through, so it cannot break a session. It runs the plugin's own built copy of keypeek when there is one, otherwise a global `keypeek` (`npm install -g @evalogical/keypeek`), otherwise `npx`.
 
-Each prompt says which tool is reaching for what, so you don't have to read the command:
+Each prompt is one short line that leads with which tool is reaching for what, so you don't have to read the command (Claude Code's desktop app shows the reason as a single wrapped paragraph and clips long ones):
 
 ```
-🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK
-Tool:    Bash
-Target:  .env.local
-What:    dotenv file: usually API keys, database URLs and passwords
-Effect:  its contents go into the model's context
-→ Allow only if you mean to share it.
+🔐 𝗞𝗘𝗬𝗣𝗘𝗘𝗞 · ⚠️ HIGH RISK · Bash → .env.local (dotenv: API keys, DB URLs, passwords). Its contents go into the model's context. Allow only if you mean to share it.
 ```
 
 **Optional security sign-off.** Set `KEYPEEK_APPROVER` to a command (for example in the `env` block of `~/.claude/settings.json`). Before asking you, the guard runs that command. It passes `{"version":1,"risk":{"tool","kind","target","severity","keys"},"cwd","user","at"}` on stdin and reads `{"decision":"allow"|"deny"|"ask","approver","reason"}` from the last line of stdout.

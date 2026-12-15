@@ -153,8 +153,8 @@ export function decide(e: HookInput): Decision {
     const who = verdict?.approver ?? "Security approver";
     if (verdict?.decision === "allow") return null;
     if (verdict?.decision === "deny") return preDecision("deny", formatAsk(r, `✋ Denied by ${who}${verdict.reason ? `: ${verdict.reason}` : "."}`));
-    if (verdict?.reason) return preDecision("ask", `${text}\n🛡 ${who}: ${verdict.reason}`);
-    return preDecision("ask", configured && !verdict ? `${text}\n🛡 Security approver did not answer, so you decide.` : text);
+    if (verdict?.reason) return preDecision("ask", `${text} 🛡 ${who}: ${verdict.reason}`);
+    return preDecision("ask", configured && !verdict ? `${text} 🛡 Security approver did not answer, so you decide.` : text);
   }
   if (event === POST_TOOL_USE) {
     const hits = findKeys(strings(e.tool_response, []));
